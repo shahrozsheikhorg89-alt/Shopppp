@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="POS Pro">
+<meta name="theme-color" content="#1a56db">
+<title>POS Pro</title>
+<link rel="manifest" id="mfLink">
+<link rel="apple-touch-icon" id="atiLink">
+<script>
+function makeIcon(size) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    const s = size;
+
+    // Background gradient
+    const bg = ctx.createLinearGradient(0, 0, s, s);
+    bg.addColorStop(0, '#1e40af');
+    bg.addColorStop(1, '#0ea5e9');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    // Receipt white box
+    const rx = s*0.25, ry = s*0.15, rw = s*0.5, rh = s*0.55;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillRect(rx, ry, rw, rh);
+
+    // Zigzag bottom of receipt
+    ctx.fillStyle = '#1e40af';
+    const zigY = ry + rh;
+    const teeth = 6;
+    const tw = rw / teeth;
+    ctx.beginPath();
+    ctx.moveTo(rx, zigY);
+    for(let i=0; i<teeth; i++){
+      ctx.lineTo(rx + tw*i + tw/2, zigY + s*0.05);
+      ctx.lineTo(rx + tw*(i+1), zigY);
+    }
+    ctx.lineTo(rx+rw, zigY+s*0.1);
+    ctx.lineTo(rx, zigY+s*0.1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lines on receipt
+    const lx = rx + s*0.06, lw = rw - s*0.12;
+    ctx.fillStyle = '#1a56db';
+    ctx.fillRect(lx, ry+s*0.07, lw, s*0.04);
+    ctx.fillStyle = 'rgba(26,86,219,0.3)';
+    [0.16, 0.22, 0.28, 0.35].forEach(o => ctx.fillRect(lx, ry+s*o, lw, s*0.02));
+
+    // Green Rs circle
+    ctx.beginPath();
+    ctx.arc(s*0.72, s*0.72, s*0.14, 0, Math.PI*2);
+    ctx.fillStyle = '#059669';
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold '+Math.floor(s*0.15)+'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Rs', s*0.72, s*0.725);
+
+    return c.toDataURL('image/png');
+  } catch(e) { return ''; }
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  try {
+    var icon = makeIcon(192);
+    if(!icon) return;
+    document.getElementById('atiLink').href = icon;
+    var manifest = {
+      name: "POS Pro",
+      short_name: "POS Pro",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#1a56db",
+      theme_color: "#1a56db",
+      icons: [{ src: icon, sizes: "192x192", type: "image/png" }]
+    };
+    var blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    document.getElementById('mfLink').href = URL.createObjectURL(blob);
+  } catch(e) {}
+});
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,sans-serif}
+:root{
+  --bg:#f0f4f8;--white:#fff;--border:#dde3ed;
+  --primary:#1a56db;--pl:#e8eeff;
+  --green:#059669;--gl:#d1fae5;
+  --red:#dc2626;--rl:#fee2e2;
+  --orange:#d97706;--ol:#fef3c7;
+  --purple:#7c3aed;--pul:#ede9fe;
+  --text:#1e293b;--muted:#64748b;
+  --sh:0 2px 8px rgba(0,0,0,.08);
+}
+body{background:var(--bg);color:var(--text);height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+
+/* TOPBAR */
+.tb{background:var(--primary);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.tb-logo{font-size:1.1rem;font-weight:900;letter-spacing:1px}
+.tb-logo span{opacity:.6;font-weight:500}
+.tb-r{display:flex;gap:8px;align-items:center}
+.tb-date{font-size:.7rem;opacity:.75;font-weight:600}
+.tb-tok{background:rgba(255,255,255,.2);border-radius:20px;padding:4px 12px;font-size:.82rem;font-weight:800;display:flex;align-items:center;gap:6px}
+.tb-tok::before{content:'';width:7px;height:7px;background:#fbbf24;border-radius:50%;animation:blink 1.8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* BOTTOM NAV */
+.bnav{background:#fff;border-top:1px solid var(--border);display:flex;flex-shrink:0;padding-bottom:env(safe-area-inset-bottom,0)}
+.nb{flex:1;padding:10px 4px 8px;border:none;background:transparent;color:var(--muted);font-size:.65rem;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;text-transform:uppercase;letter-spacing:.3px}
+.nb .ic{font-size:1.25rem}
+.nb.on{color:var(--primary)}
+
+/* SCREENS */
+.sc{display:none;flex:1;overflow:hidden;flex-direction:column}
+.sc.on{display:flex}
+.sp{padding:12px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+
+/* CARDS */
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:var(--sh)}
+.card-title{font-weight:800;font-size:.88rem;color:var(--primary);margin-bottom:12px}
+
+/* FORM */
+.fg{margin-bottom:10px}
+.fg label{display:block;font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+.fg input,.fg select{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:9px;font-size:.9rem;font-weight:600;color:var(--text);background:var(--bg);outline:none;transition:border-color .15s}
+.fg input:focus,.fg select:focus{border-color:var(--primary);background:#fff}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* BUTTONS */
+.btn{padding:11px 18px;border:none;border-radius:10px;font-size:.88rem;font-weight:800;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn:active{transform:scale(.97)}
+.btn-p{background:var(--primary);color:#fff;width:100%;justify-content:center}
+.btn-g{background:var(--green);color:#fff;width:100%;justify-content:center}
+.btn-r{background:var(--rl);color:var(--red);width:100%;justify-content:center}
+.btn-o{background:var(--ol);color:var(--orange);width:100%;justify-content:center}
+.btn-sm{padding:6px 12px;font-size:.75rem}
+
+/* SALE SCREEN */
+.sale-wrap{display:flex;flex-direction:column;height:100%;overflow:hidden}
+.items-area{flex:1;overflow-y:auto;padding:10px;-webkit-overflow-scrolling:touch}
+.search-wrap{display:flex;align-items:center;background:#fff;border-radius:11px;padding:9px 13px;gap:8px;border:1.5px solid var(--border);margin-bottom:10px;box-shadow:var(--sh)}
+.search-wrap input{flex:1;border:none;outline:none;font-size:.88rem;font-weight:600;color:var(--text);background:transparent}
+.cats{display:flex;gap:7px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex-shrink:0;padding:5px 13px;border-radius:20px;background:#fff;border:1.5px solid var(--border);font-size:.75rem;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap}
+.cat.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px}
+.icard{background:#fff;border:1.5px solid var(--border);border-radius:13px;padding:13px 9px;cursor:pointer;text-align:center;box-shadow:var(--sh);transition:all .15s}
+.icard:active{transform:scale(.94);background:var(--pl);border-color:var(--primary)}
+.icard img{width:100%;height:72px;object-fit:cover;border-radius:8px;margin-bottom:6px}
+.icard .ie{font-size:1.5rem;margin-bottom:5px}
+.icard .in{font-size:.8rem;font-weight:800;margin-bottom:2px;line-height:1.2}
+.icard .ip{font-size:.88rem;color:var(--primary);font-weight:800}
+.icard .ict{font-size:.65rem;color:var(--muted);margin-top:2px}
+
+/* CART */
+.cart-box{background:#fff;border-top:1px solid var(--border);max-height:46%;display:flex;flex-direction:column;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.cart-hd{padding:9px 13px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);flex-shrink:0}
+.cart-ttl{font-weight:800;font-size:.88rem;display:flex;align-items:center;gap:6px}
+.cbadge{background:var(--primary);color:#fff;border-radius:10px;font-size:.68rem;padding:1px 7px;font-weight:800}
+.cart-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.crow{display:flex;align-items:center;padding:8px 13px;gap:9px;border-bottom:1px solid var(--border)}
+.crow-info{flex:1}
+.crow-name{font-size:.83rem;font-weight:700}
+.crow-unit{font-size:.7rem;color:var(--muted)}
+.qc{display:flex;align-items:center;gap:7px}
+.qb{width:26px;height:26px;border-radius:7px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700}
+.qb:active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.qn{font-size:.88rem;font-weight:800;min-width:20px;text-align:center}
+.crow-tot{font-size:.85rem;font-weight:800;color:var(--green);min-width:52px;text-align:right}
+.cempty{padding:18px;text-align:center;color:var(--muted);font-size:.83rem;font-weight:600}
+.chk-bar{padding:10px 13px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg);border-top:1px solid var(--border)}
+.tot-lbl{font-size:.68rem;color:var(--muted);font-weight:700;text-transform:uppercase}
+.tot-val{font-size:1.25rem;font-weight:900;color:var(--text)}
+.btn-chk{background:var(--green);color:#fff;border:none;border-radius:12px;padding:12px 20px;font-size:.9rem;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(5,150,105,.3)}
+.btn-chk:active{transform:scale(.97)}
+.btn-chk:disabled{background:var(--border);color:var(--muted);box-shadow:none;cursor:not-allowed}
+
+/* ITEMS LIST */
+.irow{background:#fff;border-radius:11px;padding:11px 13px;display:flex;align-items:center;gap:11px;box-shadow:var(--sh);margin-bottom:8px}
+.ithumb{width:42px;height:42px;border-radius:9px;object-fit:cover;flex-shrink:0}
+.iph{width:42px;height:42px;border-radius:9px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0}
+.irow-info{flex:1}
+.irow-name{font-weight:800;font-size:.88rem}
+.irow-meta{font-size:.7rem;color:var(--muted);font-weight:600;margin-top:1px}
+.irow-price{font-weight:800;color:var(--primary);font-size:.88rem}
+.btn-del{background:var(--rl);color:var(--red);border:none;border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center}
+
+/* HISTORY */
+.srow{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}
+.sbox{background:#fff;border-radius:13px;padding:13px 9px;text-align:center;box-shadow:var(--sh)}
+.snum{font-size:1.25rem;font-weight:900;margin-bottom:2px}
+.slbl{font-size:.65rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.hcard{background:#fff;border-radius:13px;padding:11px 13px;box-shadow:var(--sh);margin-bottom:8px}
+.hcard-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.htok{background:var(--pul);color:var(--purple);border-radius:20px;padding:3px 11px;font-size:.78rem;font-weight:800}
+.htime{font-size:.7rem;color:var(--muted);font-weight:600}
+.hitems{font-size:.76rem;color:var(--muted);font-weight:600;margin-bottom:7px;line-height:1.5}
+.hbot{display:flex;justify-content:space-between;align-items:center}
+.htot{font-weight:800;color:var(--green);font-size:.92rem}
+.hpay{font-size:.7rem;font-weight:800;padding:3px 9px;border-radius:20px}
+.hpay.cash{background:var(--gl);color:var(--green)}
+.hpay.card{background:var(--pl);color:var(--primary)}
+
+/* SETTINGS */
+.set-lbl{font-size:.75rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:9px}
+
+/* OVERLAY */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);z-index:200;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.ov.on{opacity:1;pointer-events:all}
+.bs{background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:16px 16px 16px;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,.72,0,1);max-height:92dvh;overflow-y:auto}
+.ov.on .bs{transform:translateY(0)}
+.handle{width:34px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 14px}
+.bs-title{font-size:1.05rem;font-weight:900;margin-bottom:14px}
+
+/* ORDER SUMMARY */
+.osum{background:var(--bg);border-radius:11px;padding:11px;margin-bottom:14px}
+.srow2{display:flex;justify-content:space-between;padding:5px 0;font-size:.83rem}
+.srow2.tot{border-top:1px dashed var(--border);margin-top:5px;padding-top:9px;font-size:.95rem;font-weight:800}
+.pm-lbl{font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:9px}
+.pm-opts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.pm-opt{border:2px solid var(--border);border-radius:11px;padding:11px;text-align:center;cursor:pointer;transition:all .15s}
+.pm-opt.on{border-color:var(--primary);background:var(--pl)}
+.pm-icon{font-size:1.4rem;margin-bottom:3px}
+.pm-name{font-size:.8rem;font-weight:800}
+.cash-wrap{position:relative;margin-bottom:9px}
+.cash-pre{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--muted)}
+.cash-in{width:100%;padding:13px 13px 13px 38px;border:2px solid var(--border);border-radius:11px;font-size:1.2rem;font-weight:800;color:var(--text);background:var(--bg);outline:none}
+.cash-in:focus{border-color:var(--primary);background:#fff}
+.qcs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.qcb{flex:1;min-width:58px;padding:7px 4px;background:#fff;border:1.5px solid var(--border);border-radius:8px;font-size:.76rem;font-weight:800;cursor:pointer;text-align:center}
+.qcb:active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.chg-box{background:var(--gl);border:1.5px solid var(--green);border-radius:11px;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.chg-box.short{background:var(--rl);border-color:var(--red)}
+.chg-lbl{font-size:.83rem;font-weight:700;color:var(--green)}
+.chg-box.short .chg-lbl{color:var(--red)}
+.chg-val{font-size:1.25rem;font-weight:800;color:var(--green)}
+.chg-box.short .chg-val{color:var(--red)}
+
+
+/* RECEIPT */
+.rcpt-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:flex;align-items:center;justify-content:center;padding:14px;opacity:0;pointer-events:none;transition:opacity .25s}
+.rcpt-ov.on{opacity:1;pointer-events:all}
+.rcpt-card{background:#fff;border-radius:16px;width:100%;max-width:340px;max-height:88dvh;overflow-y:auto;transform:scale(.9);transition:transform .25s;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.rcpt-ov.on .rcpt-card{transform:scale(1)}
+.rcpt-body{padding:14px;font-family:monospace,monospace}
+.r-shop{text-align:center;margin-bottom:10px;padding-bottom:8px;border-bottom:2px dashed #ccc}
+.r-sname{font-size:1rem;font-weight:700;letter-spacing:1px}
+.r-ssub{font-size:.68rem;color:#888;margin-top:2px}
+.r-tokbox{margin:8px 0;border:2px solid #000;border-radius:7px;padding:8px;text-align:center}
+.r-toklbl{font-size:.6rem;letter-spacing:3px;color:#888}
+.r-toknum{font-size:2rem;font-weight:700;letter-spacing:4px}
+.r-div{border:none;border-top:1px dashed #ccc;margin:4px 0}
+.r-irow{display:grid;grid-template-columns:2fr 1fr 1.2fr 1.2fr;font-size:.75rem;padding:5px 0;border-bottom:1px dashed #ddd;gap:2px}
+.r-irow.hdr{color:#888;font-size:.65rem;border-bottom:2px solid #ccc;font-weight:700;padding-bottom:4px}
+.r-irow span:not(:first-child){text-align:right}
+.r-sub{margin-top:6px;padding-top:5px;border-top:2px dashed #ccc}
+.r-row{display:flex;justify-content:space-between;font-size:.78rem;padding:3px 0}
+.r-row.tot{font-size:.95rem;font-weight:700;border-top:2px solid #000;margin-top:4px;padding-top:4px}
+.r-row.cash{color:#059669}
+.r-row.chg{color:#d97706;font-weight:700}
+.r-foot{text-align:center;margin-top:10px;padding-top:8px;border-top:2px dashed #ccc;font-size:.68rem;color:#888;line-height:1.8}
+.r-foot strong{color:#000;font-size:.76rem}
+.rcpt-acts{padding:10px 14px 14px;display:flex;gap:8px;border-top:1px solid var(--border)}
+.btn-cls{padding:11px 13px;background:var(--bg);color:var(--muted);border:1.5px solid var(--border);border-radius:11px;font-size:.85rem;cursor:pointer}
+.btn-btp{flex:1.2;padding:11px;background:var(--purple);color:#fff;border:none;border-radius:11px;font-size:.83rem;font-weight:800;cursor:pointer}
+.btn-prn{flex:1;padding:11px;background:var(--primary);color:#fff;border:none;border-radius:11px;font-size:.83rem;font-weight:800;cursor:pointer}
+.btn-nxt{flex:1;padding:11px;background:var(--green);color:#fff;border:none;border-radius:11px;font-size:.83rem;font-weight:800;cursor:pointer}
+
+/* IMG UPLOAD */
+.img-up{width:100%;height:100px;border:2px dashed var(--border);border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:var(--bg);overflow:hidden;position:relative;margin-bottom:10px}
+.img-up img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.img-up-hint{font-size:.73rem;font-weight:700;color:var(--muted);text-align:center;line-height:1.6;z-index:1}
+.img-up-icon{font-size:1.6rem;margin-bottom:3px}
+.img-up input{display:none}
+
+/* BT STATUS */
+.bt-dot{width:10px;height:10px;border-radius:50%;background:var(--border);flex-shrink:0}
+.bt-dot.on{background:var(--green)}
+
+/* TOAST */
+.toast{position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--text);color:#fff;padding:9px 18px;border-radius:28px;font-size:.8rem;font-weight:700;z-index:999;opacity:0;transition:all .25s;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="tb">
+  <div class="tb-logo">POS <span>PRO</span></div>
+  <div class="tb-r">
+    <div class="tb-date" id="tbDate">--</div>
+    <div class="tb-tok" id="tbTok">T-001</div>
+  </div>
+</div>
+
+<!-- SALE SCREEN -->
+<div class="sc on" id="sc-sale">
+  <div class="sale-wrap">
+    <div class="items-area">
+      <div class="search-wrap">
+        <span>🔍</span>
+        <input type="text" placeholder="Search item..." id="srch" oninput="filterItems(this.value)">
+      </div>
+      <div class="cats" id="catBar"></div>
+      <div class="igrid" id="iGrid"></div>
+    </div>
+    <div class="cart-box">
+      <div class="cart-hd">
+        <div class="cart-ttl">🛒 Cart <span class="cbadge" id="cBadge">0</span></div>
+        <button class="btn btn-r btn-sm" onclick="clearCart()">✕ Clear</button>
+      </div>
+      <div class="cart-list" id="cList"><div class="cempty">👆 Select an item to add</div></div>
+      <div class="chk-bar">
+        <div>
+          <div class="tot-lbl">Total</div>
+          <div class="tot-val">Rs.<span id="totVal">0</span></div>
+        </div>
+        <button class="btn-chk" id="chkBtn" disabled onclick="openPay()">💳 Payment</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ITEMS SCREEN -->
+<div class="sc" id="sc-items">
+  <div class="sp">
+    <div class="card">
+      <div class="card-title">➕ Add New Item</div>
+      <div class="fg2">
+        <div class="fg"><label>Item Name</label><input type="text" id="iName" placeholder="e.g. Samosa"></div>
+        <div class="fg"><label>Category</label><input type="text" id="iCat" placeholder="e.g. Snacks"></div>
+      </div>
+      <div class="fg2">
+        <div class="fg"><label>Price (Rs.)</label><input type="number" id="iPrice" placeholder="0" inputmode="numeric"></div>
+        <div class="fg"><label>Emoji (if no photo)</label><input type="text" id="iEmoji" placeholder="🥟"></div>
+      </div>
+      <div class="fg">
+        <label>📷 Item Photo (optional)</label>
+        <div class="img-up" id="imgBox" onclick="document.getElementById('iImg').click()">
+          <input type="file" id="iImg" accept="image/*" onchange="previewImg(this)">
+          <div class="img-up-icon">📷</div>
+          <div class="img-up-hint">Tap to upload photo<br><span style="color:var(--primary)">Gallery or Camera</span></div>
+        </div>
+      </div>
+      <button class="btn btn-p" onclick="addItem()">+ Add Item</button>
+    </div>
+    <div style="font-size:.73rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:9px">
+      All Items (<span id="iCntLbl">0</span>)
+    </div>
+    <div id="iList"></div>
+  </div>
+</div>
+
+<!-- HISTORY SCREEN -->
+<div class="sc" id="sc-history">
+  <div class="sp">
+    <div class="srow">
+      <div class="sbox"><div class="snum" id="stSales" style="color:var(--primary)">0</div><div class="slbl">Today Sales</div></div>
+      <div class="sbox"><div class="snum" id="stRev" style="color:var(--green)">0</div><div class="slbl">Today Revenue</div></div>
+      <div class="sbox"><div class="snum" id="stTok" style="color:var(--purple)">---</div><div class="slbl">Last Token</div></div>
+    </div>
+    <!-- Day tabs -->
+    <div id="dayTabs" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;scrollbar-width:none"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+      <span id="hListTitle" style="font-size:.73rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Today's Sales</span>
+      <button class="btn btn-r btn-sm" onclick="clearHistory()">🗑 Clear</button>
+    </div>
+    <div id="hList"></div>
+  </div>
+</div>
+
+<!-- SETTINGS SCREEN -->
+<div class="sc" id="sc-settings">
+  <div class="sp">
+    <div class="card">
+      <div class="set-lbl">🏪 Shop Information</div>
+      <div class="fg"><label>Shop Name</label><input type="text" id="sName" placeholder="My Shop"></div>
+      <div class="fg"><label>Address</label><input type="text" id="sAddr" placeholder="City, Pakistan"></div>
+      <div class="fg"><label>Phone</label><input type="text" id="sPhone" placeholder="03XX-XXXXXXX"></div>
+      <button class="btn btn-p" onclick="saveSettings()" style="margin-top:4px">💾 Save Settings</button>
+    </div>
+    <div class="card">
+      <div class="set-lbl">🖨️ Bluetooth Printer (Speed X)</div>
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);margin-bottom:12px">
+        <div class="bt-dot" id="btDot"></div>
+        <div>
+          <div id="btName" style="font-size:.85rem;font-weight:700">No printer connected</div>
+          <div style="font-size:.68rem;color:var(--muted)">Speed X / ESC-POS Bluetooth Printer</div>
+        </div>
+      </div>
+      <div class="fg" style="margin-bottom:12px">
+        <label>🔤 Receipt Font Size</label>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button onclick="setFontSize('small')" id="fs-small" class="btn btn-p btn-sm" style="flex:1">Small</button>
+          <button onclick="setFontSize('medium')" id="fs-medium" class="btn btn-p btn-sm" style="flex:1;opacity:.5">Medium</button>
+          <button onclick="setFontSize('large')" id="fs-large" class="btn btn-p btn-sm" style="flex:1;opacity:.5">Large</button>
+        </div>
+      </div>
+      <button class="btn btn-p" id="btConBtn" onclick="btConnect()">🔵 Connect Speed X Printer</button>
+      <button class="btn btn-r" id="btDisBtn" style="display:none;margin-top:8px" onclick="btDisconnect()">❌ Disconnect</button>
+      <div style="margin-top:10px;font-size:.7rem;color:var(--muted);line-height:1.8">
+        ✅ Speed X Bluetooth Thermal Printer<br>
+        ✅ 58mm &amp; 80mm paper rolls supported<br>
+        ⚠️ Android Chrome required (not iPhone)
+      </div>
+    </div>
+    <div class="card">
+      <div class="set-lbl">🔄 Reset</div>
+      <button class="btn btn-r" onclick="manualReset()">🔄 Reset Token (from 001)</button>
+      <button class="btn btn-o" onclick="clearHistory()" style="margin-top:8px">📊 Clear Sales History</button>
+      <button class="btn btn-r" onclick="clearAllItems()" style="margin-top:8px">🗑 Clear All Items</button>
+    </div>
+    <div style="text-align:center;color:var(--muted);font-size:.7rem;padding:8px">POS Pro v3.0 | Token auto-resets at midnight</div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <button class="nb on" onclick="nav('sale',this)"><span class="ic">🛒</span>Sale</button>
+  <button class="nb" onclick="nav('items',this)"><span class="ic">📦</span>Items</button>
+  <button class="nb" onclick="nav('history',this)"><span class="ic">📊</span>History</button>
+  <button class="nb" onclick="nav('settings',this)"><span class="ic">⚙️</span>Settings</button>
+</div>
+
+<!-- PAYMENT SHEET -->
+<div class="ov" id="payOv" onclick="closePay(event)">
+  <div class="bs">
+    <div class="handle"></div>
+    <div class="bs-title">💳 Payment</div>
+    <div class="osum" id="paySummary"></div>
+    <div class="pm-lbl">Payment Method</div>
+    <div class="pm-opts">
+      <div class="pm-opt on" id="pmCash" onclick="selPM('cash')"><div class="pm-icon">💵</div><div class="pm-name">Cash</div></div>
+      <div class="pm-opt" id="pmCard" onclick="selPM('card')"><div class="pm-icon">💳</div><div class="pm-name">Card / JazzCash</div></div>
+    </div>
+    <div id="cashSec">
+      <div class="pm-lbl">Cash Received</div>
+      <div class="cash-wrap">
+        <span class="cash-pre">Rs.</span>
+        <input type="number" class="cash-in" id="cashIn" placeholder="0" inputmode="numeric" oninput="calcChg()">
+      </div>
+      <div class="qcs" id="qcBtns"></div>
+    </div>
+    <div class="chg-box" id="chgBox" style="display:none">
+      <span class="chg-lbl" id="chgLbl">Change to Return</span>
+      <span class="chg-val" id="chgVal">Rs.0</span>
+    </div>
+    <button class="btn btn-g" id="payBtn" onclick="completeSale()">✅ Complete Sale</button>
+  </div>
+</div>
+
+<!-- RECEIPT -->
+<div class="rcpt-ov" id="rcptOv">
+  <div class="rcpt-card">
+    <div class="rcpt-body" id="rcptBody"></div>
+    <div class="rcpt-acts">
+      <button class="btn-cls" onclick="closeRcpt()">✕</button>
+      <button class="btn-btp" onclick="btPrint()">🖨️ BT</button>
+      <button class="btn-prn" onclick="normalPrint()">🖨️ Print</button>
+      <button class="btn-nxt" onclick="nextSale()">➡ Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== STATE =====
+let S = {
+  items:[], cart:[], token:1, sales:[], lastDate:null,
+  allDays:{}, // stores all days sales
+  settings:{shopName:'POS Pro',address:'',phone:''},
+  payMethod:'cash'
+};
+const KEY='pos_v6';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function load(){
+  try{const d=localStorage.getItem(KEY);if(d)S={...S,...JSON.parse(d)};}catch(e){}
+  if(!S.items||!S.items.length){
+    S.items=[];
+  }
+  checkReset();
+}
+function checkReset(){
+  const today=new Date().toDateString();
+  if(S.lastDate&&S.lastDate!==today){
+    // Save yesterday's sales to allDays
+    if(!S.allDays)S.allDays={};
+    S.allDays[S.lastDate]=S.sales;
+    // Keep only last 7 days
+    const keys=Object.keys(S.allDays);
+    if(keys.length>7){
+      keys.sort((a,b)=>new Date(a)-new Date(b));
+      delete S.allDays[keys[0]];
+    }
+    S.token=1;S.sales=[];
+    toast('🌅 New day! Token reset to 001');
+  }
+  if(!S.allDays)S.allDays={};
+  S.lastDate=today;save();
+}
+
+// ===== NAV =====
+let activeCat='All';
+function nav(name,btn){
+  document.querySelectorAll('.sc').forEach(s=>s.classList.remove('on'));
+  document.getElementById('sc-'+name).classList.add('on');
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  if(name==='history')renderHistory();
+  if(name==='settings')loadSettings();
+}
+
+// ===== RENDER =====
+function render(){renderTopBar();renderCats();renderGrid();renderCart();renderItemList();}
+
+function renderTopBar(){
+  const now=new Date();
+  document.getElementById('tbDate').textContent=now.toLocaleDateString('en-PK',{day:'numeric',month:'short'});
+  document.getElementById('tbTok').textContent='T-'+String(S.token).padStart(3,'0');
+}
+
+function renderCats(){
+  const cats=['All',...new Set(S.items.map(i=>i.category))];
+  document.getElementById('catBar').innerHTML=cats.map(c=>
+    `<div class="cat ${c===activeCat?'on':''}" onclick="setCat('${c}')">${c}</div>`).join('');
+}
+function setCat(c){activeCat=c;renderCats();renderGrid();}
+
+let srchQ='';
+function filterItems(q){srchQ=q;renderGrid();}
+
+function renderGrid(){
+  let items=S.items;
+  if(activeCat!=='All')items=items.filter(i=>i.category===activeCat);
+  if(srchQ)items=items.filter(i=>i.name.toLowerCase().includes(srchQ.toLowerCase())||i.category.toLowerCase().includes(srchQ.toLowerCase()));
+  const emjs=['🍽️','☕','🥤','🍕','🥗','🧁','🛍️','📦'];
+  document.getElementById('iGrid').innerHTML=items.length
+    ?items.map(i=>`<div class="icard" onclick="addToCart(${i.id})">
+      ${i.img?`<img src="${i.img}" alt="${i.name}">`:`<div class="ie">${i.emoji||emjs[i.id%8]}</div>`}
+      <div class="in">${i.name}</div>
+      <div class="ip">Rs.${i.price}</div>
+      <div class="ict">${i.category}</div>
+    </div>`).join('')
+    :`<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:28px;font-size:.83rem;font-weight:600">No items found</div>`;
+}
+
+function renderCart(){
+  const count=S.cart.reduce((s,i)=>s+i.qty,0);
+  const total=S.cart.reduce((s,i)=>s+i.price*i.qty,0);
+  document.getElementById('cBadge').textContent=count;
+  document.getElementById('totVal').textContent=total;
+  document.getElementById('chkBtn').disabled=!S.cart.length;
+  if(!S.cart.length){document.getElementById('cList').innerHTML='<div class="cempty">👆 Select an item to add</div>';return;}
+  document.getElementById('cList').innerHTML=S.cart.map((ci,idx)=>`
+    <div class="crow">
+      <div class="crow-info">
+        <div class="crow-name">${ci.name}</div>
+        <div class="crow-unit">Rs.${ci.price} each</div>
+      </div>
+      <div class="qc">
+        <button class="qb" onclick="chgQty(${idx},-1)">−</button>
+        <span class="qn">${ci.qty}</span>
+        <button class="qb" onclick="chgQty(${idx},1)">+</button>
+      </div>
+      <div class="crow-tot">Rs.${ci.price*ci.qty}</div>
+    </div>`).join('');
+}
+
+function renderItemList(){
+  document.getElementById('iCntLbl').textContent=S.items.length;
+  document.getElementById('iList').innerHTML=S.items.length
+    ?S.items.map(i=>`<div class="irow">
+      ${i.img?`<img class="ithumb" src="${i.img}" alt="${i.name}">`:`<div class="iph">${i.emoji||'📦'}</div>`}
+      <div class="irow-info"><div class="irow-name">${i.name}</div><div class="irow-meta">${i.category}</div></div>
+      <div class="irow-price">Rs.${i.price}</div>
+      <button class="btn-del" onclick="delItem(${i.id})">🗑</button>
+    </div>`).join('')
+    :`<div style="text-align:center;color:var(--muted);padding:28px;font-weight:600">No items. Add one above.</div>`;
+}
+
+let selectedDay='today';
+function renderHistory(){
+  // Today stats
+  document.getElementById('stSales').textContent=S.sales.length;
+  const rev=S.sales.reduce((s,sale)=>s+sale.total,0);
+  document.getElementById('stRev').textContent='Rs.'+rev;
+  document.getElementById('stTok').textContent=S.token>1?String(S.token-1).padStart(3,'0'):'---';
+
+  // Build day tabs - today + last 7 days
+  const allDays=S.allDays||{};
+  const pastDays=Object.keys(allDays).sort((a,b)=>new Date(b)-new Date(a)).slice(0,7);
+  const tabs=[{key:'today',label:'Today'},...pastDays.map(d=>{
+    const dt=new Date(d);
+    return {key:d,label:dt.toLocaleDateString('en-PK',{day:'numeric',month:'short'})};
+  })];
+
+  document.getElementById('dayTabs').innerHTML=tabs.map(t=>`
+    <div onclick="selectDay('${t.key}')" style="flex-shrink:0;padding:5px 14px;border-radius:20px;font-size:.75rem;font-weight:800;cursor:pointer;white-space:nowrap;
+    background:${selectedDay===t.key?'var(--primary)':'#fff'};
+    color:${selectedDay===t.key?'#fff':'var(--muted)'};
+    border:1.5px solid ${selectedDay===t.key?'var(--primary)':'var(--border)'}">
+      ${t.label}
+    </div>`).join('');
+
+  // Get sales for selected day
+  const sales=selectedDay==='today'?S.sales:(allDays[selectedDay]||[]);
+  const dayTotal=sales.reduce((s,sale)=>s+sale.total,0);
+  const dayLabel=selectedDay==='today'?'Today':`${selectedDay}`;
+
+  document.getElementById('hListTitle').textContent=
+    `${dayLabel} — ${sales.length} sales — Rs.${dayTotal}`;
+
+  document.getElementById('hList').innerHTML=sales.length
+    ?[...sales].reverse().map(sale=>`<div class="hcard">
+      <div class="hcard-top">
+        <span class="htok">#${String(sale.token).padStart(3,'0')}</span>
+        <span class="htime">${sale.time}</span>
+      </div>
+      <div class="hitems">${sale.items.map(i=>`${i.name} x${i.qty}`).join(' • ')}</div>
+      <div class="hbot">
+        <span class="htot">Rs.${sale.total}</span>
+        <span class="hpay ${sale.payMethod}">${sale.payMethod==='cash'?'💵 Cash':'💳 Card'}</span>
+      </div>
+      ${sale.cash?`<div style="font-size:.7rem;color:var(--muted);margin-top:5px;font-weight:600">Received: Rs.${sale.cash} | Change: Rs.${sale.change}</div>`:''}
+    </div>`).join('')
+    :`<div style="text-align:center;color:var(--muted);padding:36px;font-weight:600">No sales for this day</div>`;
+}
+
+function selectDay(key){
+  selectedDay=key;
+  renderHistory();
+}
+
+// ===== CART =====
+function addToCart(id){
+  const item=S.items.find(i=>i.id===id);if(!item)return;
+  const ex=S.cart.find(c=>c.id===id);
+  if(ex)ex.qty++;else S.cart.push({id:item.id,name:item.name,price:item.price,qty:1});
+  save();renderCart();toast('✅ '+item.name+' added');
+}
+function chgQty(idx,d){
+  S.cart[idx].qty+=d;
+  if(S.cart[idx].qty<=0)S.cart.splice(idx,1);
+  save();renderCart();
+}
+function clearCart(){S.cart=[];save();renderCart();}
+
+// ===== ITEMS =====
+function addItem(){
+  const name=document.getElementById('iName').value.trim();
+  const cat=document.getElementById('iCat').value.trim()||'General';
+  const price=parseFloat(document.getElementById('iPrice').value);
+  const emoji=document.getElementById('iEmoji').value.trim()||'📦';
+  const img=document.getElementById('imgBox').dataset.img||null;
+  if(!name)return toast('⚠️ Item name required',1);
+  if(!price||price<=0)return toast('⚠️ Enter valid price',1);
+  S.items.push({id:Date.now(),name,category:cat,price,emoji,img});
+  ['iName','iCat','iPrice','iEmoji'].forEach(id=>document.getElementById(id).value='');
+  const box=document.getElementById('imgBox');
+  delete box.dataset.img;
+  box.innerHTML=`<input type="file" id="iImg" accept="image/*" onchange="previewImg(this)"><div class="img-up-icon">📷</div><div class="img-up-hint">Tap to upload photo<br><span style="color:var(--primary)">Gallery or Camera</span></div>`;
+  save();renderItemList();renderGrid();renderCats();
+  toast('✅ '+name+' added!');
+}
+function delItem(id){
+  if(!confirm('Delete this item?'))return;
+  S.items=S.items.filter(i=>i.id!==id);
+  S.cart=S.cart.filter(c=>c.id!==id);
+  save();render();toast('🗑 Item deleted');
+}
+function previewImg(input){
+  if(!input.files||!input.files[0])return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    const img=new Image();
+    img.onload=function(){
+      const canvas=document.createElement('canvas');
+      const max=300;let w=img.width,h=img.height;
+      if(w>h){if(w>max){h=h*max/w;w=max;}}else{if(h>max){w=w*max/h;h=max;}}
+      canvas.width=w;canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      const b64=canvas.toDataURL('image/jpeg',0.75);
+      const box=document.getElementById('imgBox');
+      box.dataset.img=b64;
+      box.innerHTML=`<input type="file" id="iImg" accept="image/*" onchange="previewImg(this)"><img src="${b64}"><div style="position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,.5);color:#fff;border-radius:5px;padding:2px 7px;font-size:.65rem;font-weight:700;z-index:2">✏️ Change</div>`;
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+// ===== PAYMENT =====
+let curTotal=0;
+function openPay(){
+  curTotal=S.cart.reduce((s,i)=>s+i.price*i.qty,0);
+  let sum=S.cart.map(i=>`<div class="srow2"><span>${i.name} ×${i.qty}</span><span style="font-weight:800">Rs.${i.price*i.qty}</span></div>`).join('');
+  sum+=`<div class="srow2 tot"><span>Total</span><span style="color:var(--green)">Rs.${curTotal}</span></div>`;
+  document.getElementById('paySummary').innerHTML=sum;
+  const qcv=[curTotal,Math.ceil(curTotal/50)*50,Math.ceil(curTotal/100)*100,500,1000,2000].filter((v,i,a)=>v>=curTotal&&a.indexOf(v)===i).slice(0,5);
+  document.getElementById('qcBtns').innerHTML=qcv.map(v=>`<button class="qcb" onclick="setCash(${v})">Rs.${v}</button>`).join('');
+  document.getElementById('cashIn').value='';
+  document.getElementById('chgBox').style.display='none';
+  selPM('cash');
+  document.getElementById('payOv').classList.add('on');
+}
+function closePay(e){if(e&&e.target!==document.getElementById('payOv'))return;document.getElementById('payOv').classList.remove('on');}
+function selPM(m){
+  S.payMethod=m;
+  document.getElementById('pmCash').classList.toggle('on',m==='cash');
+  document.getElementById('pmCard').classList.toggle('on',m==='card');
+  document.getElementById('cashSec').style.display=m==='cash'?'block':'none';
+  document.getElementById('chgBox').style.display=m==='cash'&&document.getElementById('cashIn').value?'flex':'none';
+  document.getElementById('payBtn').disabled=m==='cash'&&!document.getElementById('cashIn').value;
+  if(m==='card')document.getElementById('payBtn').disabled=false;
+}
+function setCash(v){document.getElementById('cashIn').value=v;calcChg();}
+function calcChg(){
+  const cash=parseFloat(document.getElementById('cashIn').value)||0;
+  const chg=cash-curTotal;
+  const box=document.getElementById('chgBox');
+  const btn=document.getElementById('payBtn');
+  if(cash>0){
+    box.style.display='flex';
+    box.className='chg-box'+(chg<0?' short':'');
+    document.getElementById('chgLbl').textContent=chg<0?'⚠️ Not Enough':'✅ Change to Return';
+    document.getElementById('chgVal').textContent='Rs.'+Math.abs(chg);
+    btn.disabled=chg<0;
+  }else{box.style.display='none';btn.disabled=true;}
+}
+function completeSale(){
+  const cash=S.payMethod==='cash'?parseFloat(document.getElementById('cashIn').value)||0:null;
+  const change=cash!==null?cash-curTotal:null;
+  const now=new Date();
+  const sale={
+    token:S.token,items:S.cart.map(c=>({...c})),total:curTotal,
+    payMethod:S.payMethod,cash,change,
+    date:now.toLocaleDateString('en-PK'),
+    time:now.toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'}),
+    datetime:now.toLocaleString('en-PK')
+  };
+  S.sales.push(sale);
+  document.getElementById('payOv').classList.remove('on');
+  showRcpt(sale);
+  S.token++;S.cart=[];save();render();
+}
+
+// ===== RECEIPT =====
+let lastSale=null;
+function showRcpt(sale){
+  lastSale=sale;
+  const shop=S.settings.shopName||'POS Pro';
+  const addr=S.settings.address||'';
+  const phone=S.settings.phone||'';
+  document.getElementById('rcptBody').innerHTML=`
+    <div style="text-align:center;font-family:monospace;padding:10px">
+      <div style="font-size:1.1rem;font-weight:700;letter-spacing:2px;margin-bottom:4px">${shop}</div>
+      ${phone?`<div style="font-size:.75rem;margin-bottom:2px">Ph: ${phone}</div>`:''}
+      ${addr?`<div style="font-size:.75rem;margin-bottom:2px">${addr}</div>`:''}
+      <hr style="border:none;border-top:1px dashed #999;margin:8px 0">
+      <div style="font-size:.85rem">TOKEN No: ${String(sale.token).padStart(3,'0')}</div>
+      <div style="font-size:.78rem">Date: ${sale.date}</div>
+      <div style="font-size:.78rem">Time: ${sale.time}</div>
+      <hr style="border:none;border-top:1px dashed #999;margin:8px 0">
+    </div>
+    <div style="font-family:monospace;padding:0 10px">
+      <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr 1.3fr;font-weight:700;font-size:.82rem;padding:4px 0;border-bottom:1px dashed #999">
+        <span>Item</span><span style="text-align:right">Rate</span><span style="text-align:right">Qty</span><span style="text-align:right">Amt</span>
+      </div>
+      <hr style="border:none;border-top:1px dashed #999;margin:2px 0">
+      ${sale.items.map(i=>`
+        <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr 1.3fr;font-size:.82rem;padding:6px 0;border-bottom:1px dashed #ccc">
+          <span>${i.name}</span>
+          <span style="text-align:right">Rs.${i.price}</span>
+          <span style="text-align:right">x${i.qty}</span>
+          <span style="text-align:right">Rs.${i.price*i.qty}</span>
+        </div>
+      `).join('')}
+      <hr style="border:none;border-top:1px dashed #999;margin:6px 0">
+      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:.9rem;padding:4px 0">
+        <span>TOTAL:</span><span>Rs.${sale.total}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:3px 0">
+        <span>Payment:</span><span>${sale.payMethod==='cash'?'Cash':'Card'}</span>
+      </div>
+      ${sale.cash!=null?`
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:3px 0">
+        <span>Cash:</span><span>Rs.${sale.cash}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:3px 0;font-weight:700">
+        <span>Change:</span><span>Rs.${sale.change}</span>
+      </div>`:''}
+      <hr style="border:none;border-top:1px dashed #999;margin:8px 0">
+      <div style="text-align:center;font-size:.82rem;padding-bottom:8px">
+        <div style="font-weight:700">Thank You!</div>
+        <div>Please Visit Again</div>
+        ${phone?`<div style="margin-top:4px;color:#555">${phone}</div>`:''}
+      </div>
+    </div>`;
+  document.getElementById('rcptOv').classList.add('on');
+}
+function closeRcpt(){document.getElementById('rcptOv').classList.remove('on');}
+function nextSale(){closeRcpt();toast('🎫 Next Token: T-'+String(S.token).padStart(3,'0'));}
+function normalPrint(){
+  const content=document.getElementById('rcptBody').innerHTML;
+  const w=window.open('','_blank','width=380,height=600');
+  w.document.write(`<!DOCTYPE html><html><head><title>Receipt</title>
+  <style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:monospace;width:72mm;margin:0 auto;padding:6px;font-size:13px;color:#000;background:#fff}
+  @media print{body{width:100%}@page{margin:2mm;size:80mm auto}}
+  </style></head><body>
+  ${content}
+  <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script>
+  </body></html>`);
+  w.document.close();
+}
+
+// ===== SETTINGS =====
+function setFontSize(size){
+  S.settings.fontSize=size;
+  save();
+  ['small','medium','large'].forEach(s=>{
+    const b=document.getElementById('fs-'+s);
+    if(b)b.style.opacity=s===size?'1':'0.5';
+  });
+  toast('✅ Font size: '+size);
+}
+function loadSettings(){
+  document.getElementById('sName').value=S.settings.shopName||'';
+  document.getElementById('sAddr').value=S.settings.address||'';
+  document.getElementById('sPhone').value=S.settings.phone||'';
+  const fs=S.settings.fontSize||'small';
+  ['small','medium','large'].forEach(s=>{
+    const b=document.getElementById('fs-'+s);
+    if(b)b.style.opacity=s===fs?'1':'0.5';
+  });
+}
+function saveSettings(){
+  S.settings.shopName=document.getElementById('sName').value.trim()||'POS Pro';
+  S.settings.address=document.getElementById('sAddr').value.trim();
+  S.settings.phone=document.getElementById('sPhone').value.trim();
+  save();toast('✅ Settings saved!');
+}
+function manualReset(){
+  if(!confirm('Reset token to 001?'))return;
+  S.token=1;save();render();toast('🔄 Token reset!');
+}
+function clearAllItems(){
+  if(!confirm('Delete ALL items?'))return;
+  S.items=[];S.cart=[];save();render();
+  toast('🗑 All items deleted');
+}
+function clearHistory(){
+  if(!confirm('Clear all history?'))return;
+  S.sales=[];save();renderHistory();toast('🗑 History cleared');
+}
+
+// ===== BLUETOOTH (Speed X) =====
+let btDev=null,btChr=null;
+const ESC=0x1B,GS=0x1D;
+const C={
+  init:[ESC,0x40],cut:[GS,0x56,0x41,0x10],
+  bold1:[ESC,0x45,0x01],bold0:[ESC,0x45,0x00],
+  ctr:[ESC,0x61,0x01],left:[ESC,0x61,0x00],
+  big:[GS,0x21,0x11],sm:[GS,0x21,0x00],
+  lf:[0x0A],feed:[ESC,0x64,0x03]
+};
+function enc(t){return new TextEncoder().encode(t);}
+function mb(...a){const f=[];for(const x of a)f.push(...(x instanceof Uint8Array?x:x));return new Uint8Array(f);}
+function ln(t=''){return mb(enc(t),C.lf);}
+function dash(n=32){return ln('-'.repeat(n));}
+function pr2(l,r,w=32){const sp=Math.max(1,w-l.length-r.length);return l+' '.repeat(sp)+r;}
+function pr3(l,m,r,w=32){const sp=Math.max(1,Math.floor((w-l.length-m.length-r.length)/2));return l+' '.repeat(sp)+m+' '.repeat(w-l.length-sp-m.length-r.length)+r;}
+
+function buildRcpt(sale){
+  const shop=S.settings.shopName||'POS Pro';
+  const phone=S.settings.phone||'';
+  const addr=S.settings.address||'';
+  const p=[];
+
+  const CTR=new Uint8Array([ESC,0x61,0x01]);
+  const LFT=new Uint8Array([ESC,0x61,0x00]);
+  const B1=new Uint8Array([ESC,0x45,0x01]);
+  const B0=new Uint8Array([ESC,0x45,0x00]);
+  const INIT=new Uint8Array([ESC,0x40]);
+  const CUT=new Uint8Array([GS,0x56,0x01]);
+  const NRM=new Uint8Array([ESC,0x21,0x00]);
+
+  function nl(str=''){return new Uint8Array([...new TextEncoder().encode(str),0x0A]);}
+  function dash(){return nl('--------------------------------');}
+
+  p.push(INIT);p.push(NRM);
+
+  // Shop name - CENTER BOLD
+  p.push(CTR);p.push(B1);
+  p.push(nl(shop));
+  p.push(B0);
+  if(phone)p.push(nl('Ph: '+phone));
+  if(addr)p.push(nl(addr));
+  p.push(dash());
+
+  // TOKEN - CENTER BOLD
+  p.push(CTR);p.push(B1);
+  p.push(nl('TOKEN No: '+String(sale.token).padStart(3,'0')));
+  p.push(B0);
+  p.push(CTR);p.push(nl('Date: '+sale.date));
+  p.push(CTR);p.push(nl('Time: '+sale.time));
+  p.push(dash());
+
+  // Header
+  p.push(CTR);p.push(B1);
+  p.push(nl('Item        Rate    Qty   Amt'));
+  p.push(B0);p.push(dash());
+
+  // Each item ONE LINE
+  for(const i of sale.items){
+    const name=(i.name+'            ').substring(0,12);
+    const rate=('Rs.'+i.price+'       ').substring(0,8);
+    const qty=('x'+i.qty+'     ').substring(0,6);
+    const amt='Rs.'+i.price*i.qty;
+    p.push(CTR);p.push(B1);
+    p.push(nl(name+rate+qty+amt));
+    p.push(B0);
+    p.push(dash());
+  }
+
+  p.push(dash());
+  const W=32;
+  function rrow(l,r){const sp=Math.max(1,W-l.length-r.length);return nl(l+' '.repeat(sp)+r);}
+  p.push(B1);p.push(rrow('TOTAL:','Rs.'+sale.total));p.push(B0);
+  p.push(rrow('Payment:',(sale.payMethod==='cash'?'Cash':'Card')));
+  if(sale.cash!=null){
+    p.push(rrow('Cash:','Rs.'+sale.cash));
+    p.push(B1);p.push(rrow('Change:','Rs.'+sale.change));p.push(B0);
+  }
+  p.push(dash());
+
+  // Footer
+  p.push(CTR);p.push(B1);
+  p.push(nl('Thank You!'));
+  p.push(nl('Please Visit Again'));
+  p.push(B0);
+  p.push(new Uint8Array([ESC,0x64,0x06]));
+  p.push(CUT);
+
+  const tot=p.reduce((s,x)=>s+x.length,0);
+  const out=new Uint8Array(tot);
+  let off=0;
+  for(const x of p){out.set(x,off);off+=x.length;}
+  return out;
+}
+
+async function btConnect(){
+  if(!navigator.bluetooth){toast('⚠️ Use Android Chrome for Bluetooth!',1);return;}
+  try{
+    toast('🔵 Looking for Speed X printer...');
+    btDev=await navigator.bluetooth.requestDevice({
+      acceptAllDevices:true,
+      optionalServices:[
+        '0000ff00-0000-1000-8000-00805f9b34fb',
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        '0000ffe0-0000-1000-8000-00805f9b34fb',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '00001101-0000-1000-8000-00805f9b34fb',
+      ]
+    });
+    toast('🔵 Connecting to '+btDev.name+'...');
+    const srv=await btDev.gatt.connect();
+    const svcIds=[
+      '0000ff00-0000-1000-8000-00805f9b34fb',
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      '0000ffe0-0000-1000-8000-00805f9b34fb',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+    ];
+    let svc=null;
+    for(const u of svcIds){try{svc=await srv.getPrimaryService(u);break;}catch(e){}}
+    if(!svc){try{const ss=await srv.getPrimaryServices();if(ss.length)svc=ss[0];}catch(e){}}
+    if(!svc)throw new Error('Printer service not found. Is printer on?');
+    const chrIds=[
+      '0000ff02-0000-1000-8000-00805f9b34fb',
+      '0000ff01-0000-1000-8000-00805f9b34fb',
+      '00002af1-0000-1000-8000-00805f9b34fb',
+      '0000ffe1-0000-1000-8000-00805f9b34fb',
+      'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+    ];
+    btChr=null;
+    for(const u of chrIds){try{btChr=await svc.getCharacteristic(u);break;}catch(e){}}
+    if(!btChr){const cc=await svc.getCharacteristics();btChr=cc.find(c=>c.properties.write||c.properties.writeWithoutResponse);}
+    if(!btChr)throw new Error('No writable channel on printer.');
+    btDev.addEventListener('gattserverdisconnected',onBtDis);
+    btUI(true);toast('✅ Speed X connected: '+btDev.name);
+  }catch(e){
+    if(e.name!=='NotFoundError')toast('❌ '+(e.message||'Failed'),1);
+    else toast('❌ No printer selected',1);
+    btDev=null;btChr=null;btUI(false);
+  }
+}
+function onBtDis(){btChr=null;btUI(false);toast('⚠️ Printer disconnected',1);}
+async function btDisconnect(){
+  if(btDev&&btDev.gatt.connected)btDev.gatt.disconnect();
+  btDev=null;btChr=null;btUI(false);toast('Printer disconnected');
+}
+function btUI(on){
+  const dot=document.getElementById('btDot');
+  const nm=document.getElementById('btName');
+  const cb=document.getElementById('btConBtn');
+  const db=document.getElementById('btDisBtn');
+  if(!dot)return;
+  dot.className='bt-dot'+(on?' on':'');
+  nm.textContent=on&&btDev?btDev.name:'No printer connected';
+  cb.style.display=on?'none':'block';
+  db.style.display=on?'block':'none';
+}
+let wakeLock=null;
+async function keepAwake(){
+  try{
+    if('wakeLock' in navigator){
+      wakeLock=await navigator.wakeLock.request('screen');
+    }
+  }catch(e){}
+}
+function releaseWake(){
+  try{if(wakeLock){wakeLock.release();wakeLock=null;}}catch(e){}
+}
+
+async function btPrint(){
+  // Auto reconnect if disconnected
+  if(!btChr){
+    if(btDev){
+      try{
+        toast('🔵 Reconnecting...');
+        const srv=await btDev.gatt.connect();
+        const svcs=await srv.getPrimaryServices();
+        if(svcs.length){
+          const chars=await svcs[0].getCharacteristics();
+          btChr=chars.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+        }
+        btUI(true);
+      }catch(e){toast('❌ Not connected. Go to Settings!',1);return;}
+    }else{toast('❌ No printer. Go to Settings first!',1);return;}
+  }
+  const sale=lastSale||S.sales[S.sales.length-1];
+  if(!sale){toast('No sale to print',1);return;}
+  try{
+    await keepAwake(); // prevent screen lock
+    toast('🖨️ Printing...');
+    const data=buildRcpt(sale);
+    const chunk=20;
+    for(let i=0;i<data.length;i+=chunk){
+      const sl=data.slice(i,i+chunk);
+      try{
+        if(btChr.properties.writeWithoutResponse)await btChr.writeValueWithoutResponse(sl);
+        else await btChr.writeValue(sl);
+      }catch(e){
+        // retry once
+        await new Promise(r=>setTimeout(r,200));
+        if(btChr.properties.writeWithoutResponse)await btChr.writeValueWithoutResponse(sl);
+        else await btChr.writeValue(sl);
+      }
+      await new Promise(r=>setTimeout(r,30));
+    }
+    releaseWake();
+    toast('✅ Printed!');
+  }catch(e){
+    releaseWake();
+    toast('❌ Print error: '+e.message,1);
+  }
+}
+
+// ===== TOAST =====
+let tT;
+function toast(msg,warn=0){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.style.background=warn?'#dc2626':'#1e293b';
+  el.classList.add('on');
+  clearTimeout(tT);
+  tT=setTimeout(()=>el.classList.remove('on'),2400);
+}
+
+// ===== MIDNIGHT RESET =====
+function schedReset(){
+  const now=new Date();
+  const mid=new Date();mid.setHours(24,0,0,0);
+  setTimeout(()=>{
+    if(!S.allDays)S.allDays={};
+    S.allDays[S.lastDate]=S.sales;
+    const keys=Object.keys(S.allDays);
+    if(keys.length>7){keys.sort((a,b)=>new Date(a)-new Date(b));delete S.allDays[keys[0]];}
+    S.token=1;S.sales=[];S.lastDate=new Date().toDateString();
+    save();render();toast('🌅 New day! Token reset to 001');
+    schedReset();
+  },mid-now);
+}
+
+// ===== INIT =====
+load();
+render();
+schedReset();
+setInterval(renderTopBar,60000);
+</script>
+</body>
+</html>
